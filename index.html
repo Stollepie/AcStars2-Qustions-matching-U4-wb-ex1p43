@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Match the Questions and Answers</title>
+<style>
+* { box-sizing: border-box; }
+:root {
+  color-scheme: light;
+  font-family: "Geist", system-ui, sans-serif;
+  color: #28213f;
+  background: #f5f1fc;
+}
+body { margin: 0; }
+main {
+  --gap: clamp(9px, 1.4vmin, 23px);
+  min-height: 100svh;
+  padding: clamp(12px, 2.2vh, 32px) clamp(12px, 2.25vw, 48px);
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: var(--gap);
+}
+header, .status { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+h1 { margin: 0; font-size: clamp(27px, 5.7vmin, 86px); line-height: 1.04; letter-spacing: -.055em; }
+.controls, .counts { display: flex; gap: clamp(8px, 2vw, 30px); align-items: center; }
+.controls button {
+  border: 0; border-radius: 100px; padding: .65em .95em;
+  font-family: inherit; font-size: clamp(14px, 2.6vmin, 34px);
+  font-weight: 700; line-height: 1.15;
+  cursor: pointer; color: #342951; background: #e9e0f7;
+}
+.controls button:hover { background: #ded0f2; }
+.status { min-height: 1.5em; font-size: clamp(15px, 2.65vmin, 35px); font-weight: 650; }
+#feedback { margin: 0; }
+#feedback[data-state="correct"] { color: #246147; }
+#feedback[data-state="wrong"] { color: #a02947; }
+.counts { color: #594d70; white-space: nowrap; }
+#count { color: #392967; font-weight: 800; }
+#board { position: relative; min-height: 345px; isolation: isolate; }
+.tile {
+  position: absolute; display: flex; flex-direction: column;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.card {
+  position: relative; flex: none; width: 100%; height: var(--card-height);
+  border: 0; border-radius: clamp(13px, 2vmin, 32px);
+  background: #fff; color: inherit; font: inherit;
+  font-size: clamp(22px, min(5.9vmin, 4.2vw), 86px); font-weight: 720; line-height: 1.08;
+  letter-spacing: -.035em; padding: min(.42em, 2vh) .55em;
+  display: grid; place-items: center; text-align: center; cursor: grab;
+}
+.card span:first-child { min-width: 0; overflow-wrap: normal; }
+.word { background: var(--pastel); font-weight: 800; }
+.number {
+  position: absolute; top: 8px; left: 9px;
+  display: grid; place-items: center;
+  width: 1.55em; height: 1.55em; border-radius: 50%;
+  background: #eef7ff; color: #184b73;
+  font-size: clamp(14px, 2vmin, 22px); font-weight: 750; letter-spacing: 0;
+}
+.card[aria-pressed="true"] { background: #d4c5ff; box-shadow: inset 0 0 0 3px #744cb9; }
+.card.wrong { background: #ffdce3; color: #90203c; }
+.card.solved { background: #ceeedb; color: #194933; }
+.joined .word { border-bottom-left-radius: 7px; border-bottom-right-radius: 7px; }
+.joined .definition { border-top-left-radius: 7px; border-top-right-radius: 7px; }
+.dragging, .dragging .card { cursor: grabbing; }
+:focus-visible { outline: 3px solid #5a3b96; outline-offset: -4px; }
+@media (max-width: 640px) {
+  header { flex-wrap: wrap; }
+  .status { flex-wrap: wrap; gap: 4px 12px; }
+  .counts { gap: 16px; }
+  #board { min-height: 500px; }
+  .card { font-size: clamp(20px, 5.5vw, 34px); padding-inline: .38em; }
+}
+</style>
+<style>
+.tape{position:absolute;z-index:5;pointer-events:none;left:50%;top:50%;width:26px;height:60px;transform:translate(-50%,-50%) rotate(0deg);transform-origin:50% 5%;background:repeating-linear-gradient(90deg,#ffffff12 0 2px,transparent 2px 7px),#ffffff66;border:1px solid #ffffff88;box-shadow:0 1px 3px #35304412,inset 0 1px 0 #ffffff55;clip-path:polygon(2% 0,98% 0,100% 15%,98% 30%,100% 45%,98% 60%,100% 80%,98% 100%,2% 100%,0 80%,2% 60%,0 40%,2% 20%);animation:apply-tape 1250ms cubic-bezier(.2,.7,.25,1) both;overflow:hidden}
+.tape:after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 25%,#fff9 48%,transparent 70%);transform:translateX(-130%);animation:tape-shine 700ms 950ms ease-out both}
+.tile.joined .definition{animation:attach-card 450ms ease-out both}
+@keyframes attach-card{from{opacity:.45;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
+@keyframes apply-tape{0%,15%{opacity:0;transform:translate(-50%,-70%) rotate(-3deg) scaleX(1) scaleY(.02)}25%{opacity:1}65%{transform:translate(-50%,-60%) rotate(0deg) scaleX(1) scaleY(1.05)}85%{transform:translate(-50%,-50%) rotate(0deg) scaleX(1) scaleY(.96)}100%{opacity:1;transform:translate(-50%,-50%) rotate(0deg) scale(1)}}
+@keyframes tape-shine{to{transform:translateX(130%)}}
+@media(prefers-reduced-motion:reduce){.tape,.tape:after,.tile.joined .definition{animation:none}}
+</style>
+<style>
+
+:root {
+  font-family: Arial, sans-serif;
+  color: #242a2c;
+  background: radial-gradient(ellipse at 18% 22%, #fff8ce, transparent 42%),
+              radial-gradient(ellipse at 83% 72%, #fff8cd, transparent 38%), #faedab;
+}
+main { padding: 12px clamp(12px, 2.2vw, 40px) 18px; --gap: clamp(12px, 1.75vmin, 22px); }
+h1 { font-size: clamp(28px, 4.4vmin, 55px); letter-spacing: -.035em; }
+.status { font-size: clamp(14px, 2.2vmin, 25px); }
+.controls { gap: 8px; }
+.controls button { background: #fffdf4; color: #173b51; font-size: clamp(14px, 2vmin, 22px); }
+.controls button:hover { background: #e3f3fa; }
+.controls button[hidden] { display: none; }
+.counts, #count { color: #33454d; }
+#board { margin-top: 3px; }
+.card {
+  box-shadow: 0 4px 9px #57441f55;
+  font-size: clamp(17px, min(3.3vmin, 3.8vw), 40px);
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.16;
+  padding: 14px .45em 8px;
+  --pin: #3199c8;
+  --pin-light: #82cae5;
+}
+.card::before {
+  content: ""; position: absolute; left: 50%; top: 0;
+  transform: translate(-50%, -39%); z-index: 1;
+  width: clamp(13px, 2.8vmin, 28px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 32% 20%, var(--pin-light), var(--pin) 66%);
+  box-shadow: 1px 3px 5px #3c301744;
+  pointer-events: none;
+}
+.word {
+  --pin: #ffa454;
+  --pin-light: #ffcf9f;
+  background: #dcefff;
+  font-weight: 750;
+  padding-top: clamp(29px, 4.1vmin, 42px);
+}
+.word.illustrated {
+  grid-template: minmax(0, 1fr) auto / minmax(0, max-content) auto;
+  column-gap: .38em; row-gap: 4px; justify-content: center;
+}
+.word img { grid-column: 1 / -1; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.picture-box {
+  width: .72em; aspect-ratio: 1; border: 1px solid #3c8586; box-shadow: 2px 2px #3c8586;
+}
+.solved .picture-box::after { content: "✓"; display: block; font-size: .7em; }
+.card[aria-pressed="true"] { background: #e8f7fe; box-shadow: inset 0 0 0 3px #2583b1, 0 4px 9px #57441f55; }
+.card.wrong { background: #ffe1de; }
+.card.solved { cursor: default; background: #e5f8e1; box-shadow: inset 0 0 0 3px #80d77b, 0 4px 9px #57441f55; }
+.joined .definition { margin-top: calc(2 * var(--half-gap)); }
+.joined .definition::before { display: none; }
+.tile.dragging { opacity: .78; }
+.joined .tape { background-color: #ffffffbb; height: 47px; width: 30px; }
+:focus-visible { outline-color: #166b9a; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Match the Questions and Answers</h1>
+    <div class="controls">
+      <button id="restart" type="button">Shuffle</button>
+      <button id="full" type="button" hidden>Full screen</button>
+    </div>
+  </header>
+  <div class="status">
+    <p id="feedback" role="status"></p>
+    <div class="counts">
+      <span id="count"></span>
+      <span id="attempts"></span>
+    </div>
+  </div>
+  <div id="board" role="group" aria-label="Matching cards"></div>
+</main>
+<script>
+const pairs = [["Where does he live?", "He lives in Australia."], ["What school does he go to?", "He goes to Green Park School."], ["What time does he start?", "He starts at nine o'clock."], ["What sport does he go to?", "He goes to karate."]];
+const extraAnswers = ["He goes to the cinema.", "He likes karate.", "His school is big."];
+const instructions = "Drag or tap to match the questions and answers. Three answers are extra.";
+const board = document.querySelector("#board");
+const feedback = document.querySelector("#feedback");
+const count = document.querySelector("#count");
+const attemptCount = document.querySelector("#attempts");
+const full = document.querySelector("#full");
+let selected = [null, null];
+let attempts = 0;
+let matched = 0;
+let tiles = [];
+let drag;
+let layout;
+
+function shuffle(items) {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+}
+
+function updateStatus(message, state = "") {
+  feedback.dataset.state = state;
+  feedback.textContent = message;
+  count.textContent = `${matched} / ${pairs.length} matched`;
+  attemptCount.textContent = `${attempts} ${attempts === 1 ? "attempt" : "attempts"}`;
+}
+
+function move(tile, x, y) {
+  const maxX = Math.max(0, board.clientWidth - layout.width);
+  const maxY = Math.max(0, board.clientHeight - tile.span * layout.height - (tile.span - 1) * layout.gap);
+  tile.x = Math.min(Math.max(0, x), maxX);
+  tile.y = Math.min(Math.max(0, y), maxY);
+  tile.element.style.left = tile.x + "px";
+  tile.element.style.top = tile.y + "px";
+  tile.element.style.width = layout.width + "px";
+}
+
+function fitLabels() {
+  for (const card of board.querySelectorAll(".card")) {
+    card.style.fontSize = "";
+    const label = card.querySelector("span");
+    const style = getComputedStyle(card);
+    const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+    let size = parseFloat(style.fontSize);
+    while (size > 16 && label.offsetHeight > card.clientHeight - padding) {
+      size = Math.max(16, Math.floor(size * .9));
+      card.style.fontSize = size + "px";
+    }
+  }
+}
+
+function render() {
+  const narrow = matchMedia("(max-width: 640px)").matches;
+  const cols = board.clientWidth >= 700 ? 4 : 2;
+  const rows = Math.ceil(tiles.length / (cols * 2)) * 2;
+  const gap = parseFloat(getComputedStyle(document.querySelector("main")).rowGap);
+  board.style.minHeight = rows * (narrow ? 144 : 105) + (rows - 1) * gap + "px";
+  const boardWidth = board.clientWidth;
+  const boardHeight = board.clientHeight;
+  layout = {
+    cols, gap, boardWidth, boardHeight,
+    width: (boardWidth - gap * (cols - 1)) / cols,
+    height: (boardHeight - gap * (rows - 1)) / rows
+  };
+  board.style.setProperty("--card-height", layout.height + "px");
+  board.style.setProperty("--half-gap", gap / 2 + "px");
+  tiles.forEach((tile, index) => {
+    if (!tile) return;
+    const band = Math.floor(index / 2);
+    const column = band % cols;
+    const row = Math.floor(band / cols) * 2 + index % 2;
+    move(tile, column * (layout.width + gap), row * (layout.height + gap));
+  });
+  fitLabels();
+}
+
+let topLayer = 1;
+
+function raise(tile) {
+  tile.element.style.zIndex = ++topLayer;
+}
+
+function installMovement(tile) {
+  const element = tile.element;
+  element.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || drag || tile.span === 2) return;
+    drag = {
+      tile, pointer: event.pointerId, x: event.clientX, y: event.clientY,
+      left: tile.x, top: tile.y, card: event.target.closest(".card"), moved: false
+    };
+    element.setPointerCapture(event.pointerId);
+  });
+  element.addEventListener("pointermove", event => {
+    if (drag?.tile !== tile || drag.pointer !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 7) return;
+    if (!drag.moved) raise(tile);
+    drag.moved = true;
+    element.classList.add("dragging");
+    move(tile, drag.left + dx, drag.top + dy);
+  });
+  function endDrag(event) {
+    if (drag?.tile !== tile || drag.pointer !== event.pointerId) return;
+    const start = drag;
+    drag = undefined;
+    element.classList.remove("dragging");
+    if (event.type !== "pointerup") {
+      if (start.moved) render();
+      return;
+    }
+    if (!start.moved) {
+      if (start.card) choose(start.card);
+      return;
+    }
+    const target = document.elementsFromPoint(event.clientX, event.clientY)
+      .map(item => item.closest(".card"))
+      .find(card => card && !element.contains(card));
+    render();
+    if (!start.card || !target || start.card.dataset.side === target.dataset.side ||
+        start.card.classList.contains("solved") || target.classList.contains("solved")) return;
+
+    for (const card of selected) card?.setAttribute("aria-pressed", "false");
+    selected = [null, null];
+    choose(start.card);
+    choose(target);
+  }
+  element.addEventListener("pointerup", endDrag);
+  element.addEventListener("pointercancel", endDrag);
+  element.addEventListener("lostpointercapture", endDrag);
+  element.addEventListener("keydown", event => {
+    const offset = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[event.key];
+    if (!offset) return;
+    event.preventDefault();
+    const card = event.target.closest(".card");
+    const stepX = layout.width + layout.gap;
+    const stepY = layout.height + layout.gap;
+    const x = tile.x + offset[0] * stepX;
+    const y = tile.y + (offset[1] + (tile.span === 2 ? Number(card.dataset.side) : 0)) * stepY;
+    const next = tiles.find(candidate => candidate && Math.abs(candidate.x - x) < 1 &&
+      (Math.abs(candidate.y - y) < 1 ||
+        (candidate.span === 2 && Math.abs(candidate.y + stepY - y) < 1)));
+    if (next) next.element.children[Number(y - next.y > 1)].focus();
+  });
+}
+
+function makeTile(id, side, text = pairs[id][side]) {
+  const element = document.createElement("div");
+  element.className = "tile";
+  const card = document.createElement("button");
+  card.type = "button";
+  card.className = side ? "card definition" : "card word";
+  card.dataset.id = id;
+  card.dataset.side = side;
+  card.setAttribute("aria-pressed", "false");
+  const label = document.createElement("span");
+  label.textContent = text;
+  card.append(label);
+  if (side === 0) {
+    const number = document.createElement("span");
+    number.className = "number";
+    number.textContent = String(id + 1);
+    number.setAttribute("aria-hidden", "true");
+    card.setAttribute("aria-label", `${id + 1}. ${label.textContent}`);
+    card.append(number);
+  }
+  if (!side && pairs[id][2]) {
+    card.classList.add("illustrated");
+    const image = new Image();
+    image.src = pairs[id][2];
+    image.alt = "";
+    image.draggable = false;
+    card.prepend(image);
+    const box = document.createElement("span");
+    box.className = "picture-box";
+    box.setAttribute("aria-hidden", "true");
+    card.append(box);
+  }
+  card.addEventListener("click", event => {
+    if (event.detail === 0) choose(card);
+  });
+  element.append(card);
+  const tile = { element, span: 1 };
+  installMovement(tile);
+  return tile;
+}
+
+// Each completed pair takes the next two slots in reading order.
+function reservePairSlots(slots, wordTile, endingTile, pairIndex) {
+  const top = pairIndex * 2;
+  const wordIndex = slots.indexOf(wordTile);
+  [slots[top], slots[wordIndex]] = [slots[wordIndex], slots[top]];
+  const endingIndex = slots.indexOf(endingTile);
+  [slots[top + 1], slots[endingIndex]] = [slots[endingIndex], slots[top + 1]];
+  slots[top + 1] = null;
+}
+
+function join(word, ending) {
+  const wordTile = tiles.find(tile => tile?.element === word.parentElement);
+  const endingTile = tiles.find(tile => tile?.element === ending.parentElement);
+  const restoreFocus = [word, ending].includes(document.activeElement);
+  wordTile.element.append(ending);
+  endingTile.element.remove();
+  reservePairSlots(tiles, wordTile, endingTile, matched - 1);
+  wordTile.span = 2;
+  wordTile.element.classList.add("joined");
+  const tape = document.createElement("span");
+  tape.className = "tape";
+  tape.setAttribute("aria-hidden", "true");
+  wordTile.element.append(tape);
+  for (const card of [word, ending]) {
+    card.classList.add("solved");
+    card.setAttribute("aria-disabled", "true");
+  }
+  wordTile.element.style.zIndex = "";
+  render();
+  if (restoreFocus) word.focus({ preventScroll: true });
+}
+
+function choose(card) {
+  if (card.classList.contains("solved")) return;
+  board.querySelectorAll(".wrong").forEach(item => item.classList.remove("wrong"));
+  const side = Number(card.dataset.side);
+  const previous = selected[side];
+  previous?.setAttribute("aria-pressed", "false");
+  if (previous === card) {
+    selected[side] = null;
+    updateStatus(instructions);
+    return;
+  }
+  selected[side] = card;
+  card.setAttribute("aria-pressed", "true");
+  const [word, ending] = selected;
+  if (!word || !ending) {
+    updateStatus(side ? "Choose a question." : "Choose an answer.");
+    return;
+  }
+  attempts++;
+  selected = [null, null];
+  word.setAttribute("aria-pressed", "false");
+  ending.setAttribute("aria-pressed", "false");
+  if (word.dataset.id !== ending.dataset.id) {
+    word.classList.add("wrong");
+    ending.classList.add("wrong");
+    buzz();
+    updateStatus("Try another pair.", "wrong");
+    return;
+  }
+  matched++;
+  join(word, ending);
+  updateStatus(matched === pairs.length ? "You matched all the pairs!" : "Correct! Find another pair.", "correct");
+}
+
+function buzz() {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
+  try {
+    const audio = buzz.audio ??= new Audio();
+    audio.resume().catch(() => {});
+    const tone = audio.createOscillator();
+    const volume = audio.createGain();
+    tone.type = "triangle";
+    tone.frequency.value = 135;
+    volume.gain.setValueAtTime(.12, audio.currentTime);
+    volume.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .19);
+    tone.connect(volume).connect(audio.destination);
+    tone.start();
+    tone.stop(audio.currentTime + .2);
+  } catch {}
+}
+
+function reset() {
+  selected = [null, null];
+  drag = undefined;
+  topLayer = 1;
+  attempts = 0;
+  matched = 0;
+  tiles = shuffle([
+    ...pairs.flatMap((_, id) => [makeTile(id, 0), makeTile(id, 1)]),
+    ...extraAnswers.map((answer, index) => makeTile(pairs.length + index, 1, answer))
+  ]);
+  board.replaceChildren(...tiles.map(tile => tile.element));
+  render();
+  updateStatus(instructions);
+}
+
+document.querySelector("#restart").addEventListener("click", reset);
+full.hidden = !document.fullscreenEnabled;
+full.addEventListener("click", async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    updateStatus("Use your browser’s full screen control.");
+  }
+});
+document.addEventListener("fullscreenchange", () => {
+  full.textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
+});
+reset();
+new ResizeObserver(() => render()).observe(board);
+</script>
+</body>
+</html>
